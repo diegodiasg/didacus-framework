@@ -1,0 +1,2 @@
+"""Didacus CLI package."""
+

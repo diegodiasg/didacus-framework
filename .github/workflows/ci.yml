@@ -1,0 +1,50 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: wa_provider
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres" 
+          --health-interval=10s 
+          --health-timeout=5s 
+          --health-retries=5
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+    env:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/wa_provider
+      REDIS_URL: redis://localhost:6379/0
+      CELERY_BROKER_URL: redis://localhost:6379/0
+      META_GRAPH_BASE_URL: https://graph.facebook.com/v19.0
+      META_ACCESS_TOKEN: test_token
+      META_APP_SECRET: test_secret
+      WEBHOOK_VERIFY_TOKEN: test_verify
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          python -m pip install -U pip
+          python -m pip install -e packages/wa_core[dev] -e packages/wa_runtime[dev,api,worker] -e packages/wa_cli[dev]
+      - name: Ruff
+        run: ruff check .
+      - name: Tests
+        run: pytest
+      - name: Mypy
+        run: mypy packages/wa_core packages/wa_runtime packages/wa_cli apps
